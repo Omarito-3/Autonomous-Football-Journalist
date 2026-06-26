@@ -1,80 +1,51 @@
-# ⚽ Autonomous Football Journalist (AIFJ)
+# AI Football Journalist
 
-An agentic AI system that turns **real ESPN match data** into professional football match reports — then **fact-checks its own work** before showing you the result.
+An autonomous football journalist that turns real ESPN match data into professional match reports — then checks its own work before showing you the result.
 
-Pick a competition, load a recent game, choose the kind of article you want, and the agent handles the rest: fetching the data, building context, writing the report, and running a second-pass evaluation so you can see what it got right (or wrong).
+Pick a competition, load a recent game, choose what kind of article you want, and the agent handles the rest: fetching the data, building context, writing the piece, and running a second-pass evaluation so you can see what it got right (or wrong).
 
-> **Course:** SEN4018 — Agentic AI Project
-> **Team:** Omar (data collection + prompt engineering) · Tarek (LangGraph orchestration + Gradio interface)
-
----
-
-## The idea
-
-Thousands of football matches finish every week, and match reports follow very predictable patterns — a perfect target for automation. The problem: a language model can write fluent prose, but it can also **confidently invent things that never happened** (a wrong score, a fake scorer). That's *hallucination*.
-
-So the goal isn't just "make an AI write a match report." It's an agent that writes **only from real data**, then **reviews its own article** before publishing — a reporter and an editor in one system.
+Everything lives in **`AIFJ.ipynb`**. Open it, run the cells, and use the Gradio interface in your browser.
 
 ---
 
-## How it works
+## What it does
 
-A five-stage pipeline:
-1. **Get the data** — pull a finished match from ESPN's public API.
-2. **Build context** — tidy it into teams, scores, goals, cards, subs, and standings.
-3. **Write the article** — an LLM drafts the report from that data only.
-4. **Check itself** — a second LLM call grades the article against the source data.
-5. **Show results** — the article and the evaluation report appear in a web app.
+The agent pulls completed matches from ESPN and builds a structured picture of the game — scores, goals, cards, substitutions, and whatever competition context applies.
 
-**In one sentence:** real data in → a fact-checked match report out.
+From there, a Groq LLM writes the article in a BBC Sport / ESPN style. A second Groq call acts as an editor: it compares the article against the source data and gives you pass/fail scores plus a written summary explaining the verdict.
 
----
+You get two outputs in the UI:
 
-## The evaluation (the key feature)
+1. **Generated Article** — the full match report  
+2. **Evaluation Report** — pass/fail per category, a summary paragraph, and any issues found  
 
-After the article is written, a **second LLM call acts as an editor**. It receives both the generated article *and* the original source data, and grades the article against the facts.
-
-It's deliberately **lenient and match-focused** — it passes unless there's a clear, material factual error, and it doesn't punish good writing or style. It returns structured **JSON** with a pass/fail on six checks:
-
-| Check | What it looks for |
-|---|---|
-| Factual correctness | Teams, result, and core facts match the source |
-| Hallucination check | Nothing invented (no fake players, goals, or stats) |
-| Score consistency | Full-time score is right; penalties/aggregate treated separately |
-| Event consistency | Goals and key moments broadly match the source |
-| Focus compliance | Article matches the focus the user chose |
-| Writing quality | Rated poor → excellent (does **not** affect pass/fail) |
-
-Every evaluation also includes a **summary paragraph** explaining the verdict, even when everything passes. This is what turns a "trust me" AI writer into a self-correcting one.
-
----
-
-## Tech stack
-
-| Layer | Technology | Role |
-|---|---|---|
-| Language | **Python** (Jupyter notebook) | The entire project |
-| Data source | **ESPN public soccer API** | Scores, goals, cards, subs, standings |
-| LLM | **LLaMA 3.3 70B** (Meta) | Writes the article + evaluates it |
-| Inference | **Groq** (`llama-3.3-70b-versatile`) | Runs the model fast and free |
-| Agent framework | **LangGraph** (on LangChain) | Wires the steps into one agent |
-| Interface | **Gradio** | Pure-Python web UI |
-| Hosting | **Hugging Face Spaces** | Deploys the app in the browser |
-| Core libraries | `requests`, `json`, `datetime`, `getpass` | HTTP, parsing, dates, secure key entry |
-
-> **Model vs. provider:** LLaMA 3.3 70B is the *model* (made by Meta); Groq is the *inference provider* that runs it. The same model is used for both writing and evaluation — only the prompt and temperature differ (0.6 to write, 0.2 to judge).
+The evaluator is meant to catch real factual mistakes (wrong score, invented goal scorer, made-up stats), not punish good writing. A 1-1 draw where one team wins on penalties? Fine, as long as the article says both things correctly.
 
 ---
 
 ## Competitions supported
 
-- **Big 5 Leagues** — Premier League, La Liga, Serie A, Bundesliga, Ligue 1 (adds league-table positions)
-- **European Tournaments** — UEFA Champions League (adds two-leg aggregate score + who advanced)
-- **World Cup** — FIFA World Cup Group Stage (adds live group standings + qualification stakes)
+**Big 5 Leagues** — Premier League, La Liga, Serie A, Bundesliga, Ligue 1  
+League table positions are pulled in so the article can mention where each team stands and what the result means.
+
+**European Tournaments** — UEFA Champions League  
+Knockout ties get aggregate context where two legs exist. Finals and single-leg games are handled too — including penalty shootouts.
+
+**World Cup** — FIFA World Cup Group Stage  
+Live group standings are fetched so the article can talk about points, goal difference, and what the result means for qualification. Group-stage stakes (top two advance, best third-placed teams, tiebreakers) are baked into the writing prompt.
+
+---
 
 ## Article focus options
 
-Full Match Report · Star Player Performance · Key Match Moments · Tactical Analysis · Timeline Summary · Short News Summary
+You can steer what kind of piece gets written:
+
+- Full Match Report  
+- Star Player Performance  
+- Key Match Moments  
+- Tactical Analysis  
+- Timeline Summary  
+- Short News Summary  
 
 ---
 
@@ -83,45 +54,73 @@ Full Match Report · Star Player Performance · Key Match Moments · Tactical An
 **1. Install dependencies**
 
 ```bash
-pip install requests langchain langgraph groq gradio
+pip install requests trafilatura beautifulsoup4 langchain langgraph groq gradio
 ```
 
-**2. Get a free Groq API key**
+**2. Open `AIFJ.ipynb` and run all cells**
 
-Sign up at [console.groq.com](https://console.groq.com) and create an API key.
+You'll be prompted for a Groq API key the first time. Get one at [console.groq.com](https://console.groq.com).
 
-**3. Open `AIFJ.ipynb` and run all cells**
+**3. Use the Gradio UI**
 
-You'll be prompted to paste your Groq API key the first time (it's entered securely and not stored in the notebook).
+- Choose a **Competition Category** (Big 5 Leagues, European Tournaments, or World Cup)  
+- Click **Load Latest 4 Completed Matches**  
+- Pick a match from the dropdown  
+- Select an **Article Focus**  
+- Click **Generate Article**  
 
-**4. Use the Gradio UI**
+The article appears first. The evaluation report shows directly underneath — pass/fail lines, then a summary paragraph explaining why each check passed or failed.
 
-- Choose a **Competition Category** (Big 5 Leagues, European Tournaments, or World Cup)
-- Click **Load Latest 4 Completed Matches**
-- Pick a match from the dropdown
-- Select an **Article Focus**
-- Click **Generate Article**
+---
 
-The article appears first, with the evaluation report directly underneath.
+## How the pipeline works
+
+Behind the scenes, data flows like this:
+
+```
+ESPN API → Match Context → Groq Article → LLM Evaluator → Gradio
+```
+
+LangGraph defines the full agent flow (league selection, match loading, context building, generation, evaluation). The Gradio UI runs the same logic when you click Generate.
+
+Context building adapts to the competition:
+
+- **League games** — table positions for both teams  
+- **Champions League knockouts** — aggregate scores and who advanced  
+- **World Cup group stage** — group standings and qualification implications  
+
+Standout players are detected from goal events and passed into the article prompt.
+
+---
+
+## What the evaluator checks
+
+| Check | What it's looking for |
+|---|---|
+| Factual correctness | Teams, result, and core facts match the source data |
+| Hallucination check | No invented players, goals, or standings |
+| Score consistency | Full-time score is right; penalties/aggregate treated separately |
+| Event consistency | Goals and key moments broadly match the source |
+| Focus compliance | Article matches the focus you selected |
+| Writing quality | Rated poor / fair / good / excellent (doesn't affect pass/fail) |
+
+When World Cup group stage matches are involved, it also checks that group-stage context is handled reasonably — not that every stat is quoted verbatim.
+
+Every evaluation includes a **summary paragraph** walking through the verdict, even when everything passes.
+
+---
+
+## Tech stack
+
+Python, Gradio, Groq (`llama-3.3-70b-versatile`), LangGraph, LangChain, and the public ESPN soccer API.
 
 ---
 
 ## Project structure
----
 
-## Architecture notes
-
-- **The LangGraph graph** (`build_football_graph`) defines the full agent flow: select league → load matches → fetch details → build context → add knockout/league context → detect standouts → generate → evaluate. The Gradio button runs these same steps directly in order, so the compiled graph demonstrates the agent structure while the UI executes the same logic.
-- **`trafilatura` / `beautifulsoup4`** appear in early dependency lists from a planned scraping approach; the final version uses ESPN's structured JSON instead, so they aren't used.
-
-## Limitations
-
-- Relies on ESPN's **public, undocumented API** — it's free and needs no key, but ESPN could change it without notice.
-- The evaluator reduces but does not fully eliminate hallucination; it catches clear factual errors, not every subtle one.
-- No token limit is set on the LLM calls — the project relies on the model's defaults (128K context window).
-
----
-
-## License
-
-Educational project for SEN4018. Free to use and learn from.
+```
+FDJA/
+├── AIFJ.ipynb          # Full application (data, agent, UI)
+├── README.md           # This file
+└── Autonomous Football Journalist Agent.pdf   # Original project proposal
+```
